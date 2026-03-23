@@ -3,8 +3,48 @@ export interface LocalApiTransport {
   openWebSocket: (pathOrUrl: string) => Promise<WebSocket> | WebSocket;
 }
 
+const basePath =
+  import.meta.env.BASE_URL === '/'
+    ? ''
+    : `/${import.meta.env.BASE_URL.replace(/^\/+|\/+$/g, '')}`;
+
 function isAbsoluteUrl(pathOrUrl: string): boolean {
   return /^https?:\/\//i.test(pathOrUrl) || /^wss?:\/\//i.test(pathOrUrl);
+}
+
+function withBasePath(pathOrUrl: string): string {
+  if (isAbsoluteUrl(pathOrUrl) || !basePath) {
+    return pathOrUrl;
+  }
+
+  const normalizedPath = pathOrUrl.startsWith('/')
+    ? pathOrUrl
+    : `/${pathOrUrl}`;
+
+  if (
+    normalizedPath === basePath ||
+    normalizedPath.startsWith(`${basePath}/`)
+  ) {
+    return normalizedPath;
+  }
+
+  return `${basePath}${normalizedPath}`;
+}
+
+function stripBasePath(pathname: string): string {
+  if (!basePath) {
+    return pathname;
+  }
+
+  if (pathname === basePath) {
+    return '/';
+  }
+
+  if (pathname.startsWith(`${basePath}/`)) {
+    return pathname.slice(basePath.length);
+  }
+
+  return pathname;
 }
 
 function toAbsoluteWsUrl(pathOrUrl: string): string {
@@ -17,14 +57,15 @@ function toAbsoluteWsUrl(pathOrUrl: string): string {
   }
 
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const normalizedPath = pathOrUrl.startsWith('/')
-    ? pathOrUrl
-    : `/${pathOrUrl}`;
+  const baseAwarePath = withBasePath(pathOrUrl);
+  const normalizedPath = baseAwarePath.startsWith('/')
+    ? baseAwarePath
+    : `/${baseAwarePath}`;
   return `${protocol}//${window.location.host}${normalizedPath}`;
 }
 
 const defaultTransport: LocalApiTransport = {
-  request: (pathOrUrl, init = {}) => fetch(pathOrUrl, init),
+  request: (pathOrUrl, init = {}) => fetch(withBasePath(pathOrUrl), init),
   openWebSocket: (pathOrUrl) => new WebSocket(toAbsoluteWsUrl(pathOrUrl)),
 };
 
@@ -50,13 +91,13 @@ export async function openLocalApiWebSocket(
 export function isLocalApiPath(pathOrUrl: string): boolean {
   if (isAbsoluteUrl(pathOrUrl)) {
     const url = new URL(pathOrUrl);
-    return url.pathname.startsWith('/api/');
+    return stripBasePath(url.pathname).startsWith('/api/');
   }
 
   const normalizedPath = pathOrUrl.startsWith('/')
     ? pathOrUrl
     : `/${pathOrUrl}`;
-  return normalizedPath.startsWith('/api/');
+  return stripBasePath(normalizedPath).startsWith('/api/');
 }
 
 export function toPathAndQuery(pathOrUrl: string): string {
@@ -65,5 +106,5 @@ export function toPathAndQuery(pathOrUrl: string): string {
     return `${url.pathname}${url.search}`;
   }
 
-  return pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`;
+  return withBasePath(pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`);
 }

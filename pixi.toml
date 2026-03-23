@@ -1,0 +1,63 @@
+[workspace]
+name = "vibe-kanban"
+channels = ["conda-forge"]
+platforms = ["linux-64"]
+requires-pixi = ">=0.65.0"
+
+[activation.env]
+VK_SUBPATH = "/vibe-kanban"
+VK_HOST = "127.0.0.1"
+VK_PORT = "39035"
+VK_TSNET_HOST = "pablo-dl-server.ilish-ruler.ts.net"
+VK_EXTERNAL_URL = "https://pablo-dl-server.ilish-ruler.ts.net/vibe-kanban/"
+VK_TMUX_SESSION = "vibe-kanban"
+
+[tasks]
+env-report = """bash -lc 'printf "node:   "; node --version && printf "pnpm:   "; pnpm --version && printf "rustc:  "; rustc --version && printf "cargo:  "; cargo --version && printf "subpath:%s\n" "$VK_SUBPATH" && printf "local:  http://%s:%s%s/\n" "$VK_HOST" "$VK_PORT" "$VK_SUBPATH" && printf "remote: %s\n" "$VK_EXTERNAL_URL"'"""
+
+install-deps = "pnpm install --frozen-lockfile"
+
+check-subpath-patch = """bash -lc 'rg -q "basepath: routerBasepath" packages/local-web/src/app/router/index.ts && rg -q "const basePath =" packages/web-core/src/shared/lib/localApiTransport.ts && rg -q "%BASE_URL%favicon-vk-light.svg" packages/local-web/index.html && rg -q "favicon-vk-light.svg" packages/public/site.webmanifest && rg -q "/vibe-kanban/api" crates/server/src/routes/mod.rs'"""
+
+check-build = { cmd = """bash -lc 'HOST_GCC_INCLUDE=$(cc -print-file-name=include) && unset CC_x86_64_unknown_linux_gnu CFLAGS_x86_64_unknown_linux_gnu CXX_x86_64_unknown_linux_gnu CXXFLAGS_x86_64_unknown_linux_gnu && unset CC_x86_64-unknown-linux-gnu CFLAGS_x86_64-unknown-linux-gnu CXX_x86_64-unknown-linux-gnu CXXFLAGS_x86_64-unknown-linux-gnu && export CC=cc CXX=c++ AR=ar RANLIB=ranlib STRIP=strip CFLAGS= CXXFLAGS= CPPFLAGS= LDFLAGS= && export BINDGEN_EXTRA_CLANG_ARGS="-I$HOST_GCC_INCLUDE -I/usr/local/include -I/usr/include/x86_64-linux-gnu -I/usr/include" && cargo check --bin server'""", depends-on = ["build-frontend"] }
+
+build-frontend = { cmd = "pnpm --filter @vibe/local-web run build", depends-on = ["install-deps"] }
+build-server = { cmd = """bash -lc 'HOST_GCC_INCLUDE=$(cc -print-file-name=include) && unset CC_x86_64_unknown_linux_gnu CFLAGS_x86_64_unknown_linux_gnu CXX_x86_64_unknown_linux_gnu CXXFLAGS_x86_64_unknown_linux_gnu && unset CC_x86_64-unknown-linux-gnu CFLAGS_x86_64-unknown-linux-gnu CXX_x86_64-unknown-linux-gnu CXXFLAGS_x86_64-unknown-linux-gnu && export CC=cc CXX=c++ AR=ar RANLIB=ranlib STRIP=strip CFLAGS= CXXFLAGS= CPPFLAGS= LDFLAGS= && export BINDGEN_EXTRA_CLANG_ARGS="-I$HOST_GCC_INCLUDE -I/usr/local/include -I/usr/include/x86_64-linux-gnu -I/usr/include" && cargo build --release --bin server'""", depends-on = ["check-build"] }
+build = { depends-on = ["check-subpath-patch", "build-server"] }
+
+run = """bash -lc 'HOST="$VK_HOST" PORT="$VK_PORT" target/release/server'"""
+
+run-tmux = """bash -lc 'tmux has-session -t "$VK_TMUX_SESSION" 2>/dev/null && tmux kill-session -t "$VK_TMUX_SESSION" || true; tmux new-session -d -s "$VK_TMUX_SESSION" "cd \"$PIXI_PROJECT_ROOT\" && pixi run up"; tmux list-sessions | rg "^${VK_TMUX_SESSION}:"'"""
+
+stop-tmux = """bash -lc 'tmux has-session -t "$VK_TMUX_SESSION" 2>/dev/null && tmux kill-session -t "$VK_TMUX_SESSION" || true'"""
+
+status = """bash -lc 'curl -fsS "http://$VK_HOST:$VK_PORT$VK_SUBPATH/" >/dev/null && curl -fsS "http://$VK_HOST:$VK_PORT$VK_SUBPATH/api/info" | jq . >/dev/null'"""
+
+serve-on = """bash -lc 'tailscale serve --bg --https=443 --set-path="$VK_SUBPATH" "127.0.0.1:$VK_PORT"'"""
+serve-off = """bash -lc 'tailscale serve --https=443 --set-path="$VK_SUBPATH" off'"""
+serve-status = "tailscale serve status"
+
+verify-local = """bash -lc 'curl -fsS "http://$VK_HOST:$VK_PORT$VK_SUBPATH/" >/dev/null && curl -fsS "http://$VK_HOST:$VK_PORT$VK_SUBPATH/api/info" | jq . >/dev/null && LOCAL_ASSET=$(rg -o "/vibe-kanban/assets/[^\\\" ]+" packages/local-web/dist/index.html | head -n 1) && test -n "$LOCAL_ASSET" && curl -fsSI "http://$VK_HOST:$VK_PORT$LOCAL_ASSET" >/dev/null'"""
+
+verify-tailnet = """bash -lc 'curl -fsSI "$VK_EXTERNAL_URL" >/dev/null && curl -fsS "${VK_EXTERNAL_URL%/}/api/info" | jq . >/dev/null && TAILNET_ASSET=$(rg -o "/vibe-kanban/assets/[^\\\" ]+" packages/local-web/dist/index.html | head -n 1) && test -n "$TAILNET_ASSET" && curl -fsSI "https://$VK_TSNET_HOST$TAILNET_ASSET" >/dev/null'"""
+
+verify = { depends-on = ["verify-local", "verify-tailnet"] }
+
+setup = { depends-on = ["install-deps", "env-report"] }
+deploy = { depends-on = ["build", "serve-on"] }
+up = { cmd = """bash -lc 'HOST="$VK_HOST" PORT="$VK_PORT" target/release/server'""", depends-on = ["serve-on"] }
+
+[dependencies]
+nodejs = ">=20,<21"
+pnpm = "10.13.1.*"
+rust = "*"
+git = "*"
+curl = "*"
+jq = "*"
+ripgrep = "*"
+pkg-config = "*"
+openssl = "*"
+compilers = "*"
+make = "*"
+cmake = "*"
+tmux = "*"

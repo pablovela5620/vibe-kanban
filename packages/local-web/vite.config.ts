@@ -7,6 +7,14 @@ import path from "path";
 import fs from "fs";
 import pkg from "./package.json";
 
+function normalizeBasePath(value?: string): string {
+  if (!value || value === "/") {
+    return "/";
+  }
+
+  return `/${value.replace(/^\/+|\/+$/g, "")}/`;
+}
+
 function createFilteredLogger() {
   const logger = createLogger();
   const originalError = logger.error.bind(logger);
@@ -78,39 +86,48 @@ export default schemas;
   };
 }
 
+const basePath = normalizeBasePath(process.env.VK_SUBPATH);
+const enableSentryBuildPlugin = Boolean(process.env.SENTRY_AUTH_TOKEN);
+
+const plugins: Plugin[] = [
+  tanstackRouter({
+    target: "react",
+    autoCodeSplitting: false,
+  }),
+  react({
+    babel: {
+      plugins: [
+        [
+          'babel-plugin-react-compiler',
+          {
+            target: '18',
+            sources: [
+              path.resolve(__dirname, 'src'),
+              path.resolve(__dirname, '../web-core/src'),
+            ],
+            environment: {
+              enableResetCacheOnSourceFileChanges: true,
+            },
+          },
+        ],
+      ],
+    },
+  }),
+  executorSchemasPlugin(),
+];
+
+if (enableSentryBuildPlugin) {
+  plugins.push(sentryVitePlugin({ org: 'bloop-ai', project: 'vibe-kanban' }) as Plugin);
+}
+
 export default defineConfig({
+  base: basePath,
   customLogger: createFilteredLogger(),
   publicDir: path.resolve(__dirname, '../public'),
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
   },
-  plugins: [
-    tanstackRouter({
-      target: "react",
-      autoCodeSplitting: false,
-    }),
-    react({
-      babel: {
-        plugins: [
-          [
-            'babel-plugin-react-compiler',
-            {
-              target: '18',
-              sources: [
-                path.resolve(__dirname, 'src'),
-                path.resolve(__dirname, '../web-core/src'),
-              ],
-              environment: {
-                enableResetCacheOnSourceFileChanges: true,
-              },
-            },
-          ],
-        ],
-      },
-    }),
-    sentryVitePlugin({ org: 'bloop-ai', project: 'vibe-kanban' }),
-    executorSchemasPlugin(),
-  ],
+  plugins,
   resolve: {
     alias: [
       {
@@ -134,6 +151,12 @@ export default defineConfig({
         target: `http://localhost:${process.env.BACKEND_PORT || '3001'}`,
         changeOrigin: true,
         ws: true,
+      },
+      '/vibe-kanban/api': {
+        target: `http://localhost:${process.env.BACKEND_PORT || '3001'}`,
+        changeOrigin: true,
+        ws: true,
+        rewrite: (urlPath) => urlPath.replace(/^\/vibe-kanban/, ''),
       },
     },
     fs: {

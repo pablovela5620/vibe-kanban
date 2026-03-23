@@ -6,6 +6,15 @@ type AgentIconProps = {
   className?: string;
 };
 
+const assetBasePath =
+  import.meta.env.BASE_URL === '/'
+    ? ''
+    : `/${import.meta.env.BASE_URL.replace(/^\/+|\/+$/g, '')}`;
+
+function getAgentIconPath(name: string, suffix: string): string {
+  return `${assetBasePath}/agents/${name}${suffix}.svg`;
+}
+
 export function getAgentName(
   agent: BaseCodingAgent | null | undefined
 ): string {
@@ -47,31 +56,31 @@ export function AgentIcon({ agent, className = 'h-4 w-4' }: AgentIconProps) {
 
   switch (agent) {
     case BaseCodingAgent.CLAUDE_CODE:
-      iconPath = `/agents/claude${suffix}.svg`;
+      iconPath = getAgentIconPath('claude', suffix);
       break;
     case BaseCodingAgent.AMP:
-      iconPath = `/agents/amp${suffix}.svg`;
+      iconPath = getAgentIconPath('amp', suffix);
       break;
     case BaseCodingAgent.GEMINI:
-      iconPath = `/agents/gemini${suffix}.svg`;
+      iconPath = getAgentIconPath('gemini', suffix);
       break;
     case BaseCodingAgent.CODEX:
-      iconPath = `/agents/codex${suffix}.svg`;
+      iconPath = getAgentIconPath('codex', suffix);
       break;
     case BaseCodingAgent.OPENCODE:
-      iconPath = `/agents/opencode${suffix}.svg`;
+      iconPath = getAgentIconPath('opencode', suffix);
       break;
     case BaseCodingAgent.CURSOR_AGENT:
-      iconPath = `/agents/cursor${suffix}.svg`;
+      iconPath = getAgentIconPath('cursor', suffix);
       break;
     case BaseCodingAgent.QWEN_CODE:
-      iconPath = `/agents/qwen${suffix}.svg`;
+      iconPath = getAgentIconPath('qwen', suffix);
       break;
     case BaseCodingAgent.COPILOT:
-      iconPath = `/agents/copilot${suffix}.svg`;
+      iconPath = getAgentIconPath('copilot', suffix);
       break;
     case BaseCodingAgent.DROID:
-      iconPath = `/agents/droid${suffix}.svg`;
+      iconPath = getAgentIconPath('droid', suffix);
       break;
     default:
       return null;
