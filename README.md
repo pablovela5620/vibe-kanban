@@ -67,6 +67,10 @@ We use [GitHub Discussions](https://github.com/BloopAI/vibe-kanban/discussions) 
 
 We would prefer that ideas and changes are first raised with the core team via [GitHub Discussions](https://github.com/BloopAI/vibe-kanban/discussions) or [Discord](https://discord.gg/AC4nwVtJM3), where we can discuss implementation details and alignment with the existing roadmap. Please do not open PRs without first discussing your proposal with the team.
 
+## Fork Workflow
+
+This fork uses an internal PR workflow. Do not target `BloopAI/vibe-kanban` and do not open PRs against `main` in this fork. Create or use a custom base branch in `pablovela5620/vibe-kanban`, then open review PRs against that fork-owned base branch instead.
+
 ## Development
 
 ### Prerequisites
