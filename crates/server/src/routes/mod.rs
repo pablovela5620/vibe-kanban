@@ -74,8 +74,12 @@ pub fn router(deployment: DeploymentImpl) -> IntoMakeService<Router> {
 
     Router::new()
         .route("/", get(frontend::serve_frontend_root))
+        .route("/vibe-kanban", get(frontend::serve_frontend_root))
+        .route("/vibe-kanban/", get(frontend::serve_frontend_root))
         .route("/{*path}", get(frontend::serve_frontend))
-        .nest("/api", api_routes)
+        .route("/vibe-kanban/{*path}", get(frontend::serve_frontend))
+        .nest("/api", api_routes.clone())
+        .nest("/vibe-kanban/api", api_routes)
         .layer(CompressionLayer::new())
         .into_make_service()
 }
